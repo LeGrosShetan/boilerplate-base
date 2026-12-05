@@ -9,6 +9,11 @@
  * Only the threshold changes between roll kinds:
  *   - action checks  → 6 (only a natural 6 succeeds)
  *   - weapon attacks → the weapon's accuracy
+ *
+ * Beyond the sixth die, every further die is a mastery die, which may be
+ * rerolled once if it comes up 1. That is expressed as a separate dice term
+ * carrying Foundry's `r1` modifier, so the reroll applies to the mastery dice
+ * alone and shows up in the roll breakdown.
  */
 
 export const DIE_OUTCOME = {
@@ -19,6 +24,35 @@ export const DIE_OUTCOME = {
 
 /** Only a natural 6 succeeds on an action check. */
 export const ACTION_THRESHOLD = 6;
+
+/** Dice past this many in a pool are mastery dice. */
+export const MASTERY_THRESHOLD = 6;
+
+/**
+ * Split a pool into ordinary dice and mastery dice.
+ * @param {number} size  Total dice being rolled.
+ * @returns {{base: number, mastery: number}}
+ */
+export function masterySplit(size) {
+  const mastery = Math.max(0, size - MASTERY_THRESHOLD);
+  return { base: size - mastery, mastery };
+}
+
+/**
+ * The dice expression for a pool, keeping mastery dice in their own term.
+ * `r1` rerolls a 1 exactly once; Foundry's non-recursive reroll never rerolls
+ * the replacement, which is what the rule asks for.
+ * @param {number} size              Total dice being rolled.
+ * @param {boolean} [masteryReroll]  Whether mastery dice reroll their 1s.
+ * @returns {string}
+ */
+export function buildPoolFormula(size, masteryReroll = true) {
+  const { base, mastery } = masterySplit(size);
+  if (!mastery) return `${size}d6`;
+  // The mastery dice stay in a second term even when not rerolling, so the
+  // roll breakdown always shows how the pool was split.
+  return `${base}d6 + ${mastery}d6${masteryReroll ? 'r1' : ''}`;
+}
 
 /**
  * Classify a single die result.
@@ -50,6 +84,11 @@ export function analyzeDicePool(roll, threshold) {
     failures: 0,
     threshold,
     faces,
+    // Rerolled results are left in place but inactive, so they are not tallied
+    rerolled: roll.dice.reduce(
+      (n, die) => n + die.results.filter((r) => r.rerolled).length,
+      0
+    ),
   };
 
   for (const face of faces) {
@@ -74,14 +113,27 @@ export function analyzeDicePool(roll, threshold) {
  * @param {string} options.title     Main line (weapon or skill name, attribute…).
  * @param {string} [options.subtitle] Secondary line (threshold, attribute used…).
  * @param {object} options.tally     Result of analyzeDicePool.
+ * @param {number} [options.mastery] How many of the dice were mastery dice.
  * @returns {string} HTML flavor text.
  */
-export function formatRollFlavor({ title, subtitle, tally }) {
+export function formatRollFlavor({ title, subtitle, tally, mastery = 0 }) {
   const cell = (kind, key, count) => `
     <div class="tally ${kind}">
       <span class="tally-count">${count}</span>
       <span class="tally-label">${game.i18n.localize(key)}</span>
     </div>`;
+
+  const masteryNote = mastery
+    ? `<div class="roll-mastery">${game.i18n.format('ZOMBICIDE.Mastery.Note', {
+        count: mastery,
+      })}${
+        tally.rerolled
+          ? ` · ${game.i18n.format('ZOMBICIDE.Mastery.Rerolled', {
+              count: tally.rerolled,
+            })}`
+          : ''
+      }</div>`
+    : '';
 
   return `
     <div class="zombicide-roll">
@@ -92,6 +144,7 @@ export function formatRollFlavor({ title, subtitle, tally }) {
         ${cell('recoverable', 'ZOMBICIDE.Roll.Recoverable', tally.recoverable)}
         ${cell('failure', 'ZOMBICIDE.Roll.Failures', tally.failures)}
       </div>
+      ${masteryNote}
     </div>`;
 }
 
@@ -131,13 +184,35 @@ function formatPool(pool, modifier) {
 }
 
 /**
+ * Describe where an action's pool comes from, for the roll card's subtitle.
+ * "Muscles + Combat · Favorisée +1", or with the action named in front.
+ * @param {object} action            A derived action from the survivor model.
+ * @param {object} [options]
+ * @param {boolean} [options.withName] Prefix with the action's own name.
+ * @returns {string}
+ */
+export function describeActionPool(action, { withName = false } = {}) {
+  const stats = `${action.attributeLabel} + ${action.aptitudeLabel}`;
+  const parts = [withName ? `${action.label} (${stats})` : stats];
+
+  if (action.favouredBonus) {
+    parts.push(
+      `${game.i18n.localize('ZOMBICIDE.Favoured.Label')} ${formatSigned(action.favouredBonus)}`
+    );
+  }
+
+  return parts.join(' · ');
+}
+
+/**
  * Ask the player how many dice to add or remove before rolling.
  * @param {object} options
  * @param {string} options.title     Dialog title.
  * @param {string} [options.context] What is being rolled ("Fight (Muscle + Combat)").
  * @param {number} options.pool      Base pool, before any modifier.
  * @param {number} options.threshold Success threshold, shown for reference.
- * @returns {Promise<number|null>} The chosen modifier, or null if cancelled.
+ * @returns {Promise<{modifier: number, masteryReroll: boolean}|null>}
+ *          The player's choices, or null if the dialog was dismissed.
  */
 export async function promptPoolModifier({ title, context, pool, threshold }) {
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -145,11 +220,13 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
     { context, pool, threshold }
   );
 
-  const readModifier = (root) =>
-    Number.parseInt(root.querySelector('[name="modifier"]')?.value, 10) || 0;
+  const readChoices = (root) => ({
+    modifier: Number.parseInt(root.querySelector('[name="modifier"]')?.value, 10) || 0,
+    masteryReroll: root.querySelector('[name="masteryReroll"]')?.checked ?? true,
+  });
 
-  // The roll button resolves to a number; dismissing resolves to null and the
-  // cancel button to its own action name, so anything non-numeric is a refusal.
+  // The roll button resolves to the choices object; dismissing resolves to null
+  // and cancel to its own action name, so anything else is a refusal.
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title },
     classes: ['zombicide', 'roll-modifier-dialog'],
@@ -160,7 +237,7 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
         label: 'ZOMBICIDE.Dialog.Roll',
         icon: 'fa-solid fa-dice-d6',
         default: true,
-        callback: (_event, button) => readModifier(button.form),
+        callback: (_event, button) => readChoices(button.form),
       },
       {
         action: 'cancel',
@@ -172,23 +249,38 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
       const root = dialog.element;
       const input = root.querySelector('[name="modifier"]');
       const total = root.querySelector('.total-pool');
+      const masteryBlock = root.querySelector('.mastery-block');
+      const masteryCount = root.querySelector('.mastery-count');
 
       const refresh = () => {
-        total.textContent = `${effectivePool(pool, readModifier(root))}d6`;
+        const size = effectivePool(pool, readChoices(root).modifier);
+        const { mastery } = masterySplit(size);
+
+        total.textContent = `${size}d6`;
+
+        // Mastery dice only exist past the sixth, so the whole block is
+        // irrelevant until the pool crosses that line.
+        masteryBlock.hidden = mastery === 0;
+        if (mastery) {
+          masteryCount.textContent = game.i18n.format('ZOMBICIDE.Mastery.Note', {
+            count: mastery,
+          });
+        }
       };
 
       for (const stepper of root.querySelectorAll('[data-step]')) {
         stepper.addEventListener('click', () => {
-          input.value = readModifier(root) + Number(stepper.dataset.step);
+          input.value = readChoices(root).modifier + Number(stepper.dataset.step);
           refresh();
         });
       }
 
       input.addEventListener('input', refresh);
+      refresh();
     },
   });
 
-  return typeof result === 'number' ? result : null;
+  return result && typeof result === 'object' ? result : null;
 }
 
 /**
@@ -196,6 +288,7 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
  * @param {object} options
  * @param {number} options.pool       Base number of d6, before the modifier.
  * @param {number} [options.modifier] Dice added (+) or removed (−) by the player.
+ * @param {boolean} [options.masteryReroll] Whether mastery dice reroll their 1s.
  * @param {number} options.threshold  Minimum value counting as a success.
  * @param {string} options.title      Main flavor line.
  * @param {string} [options.context]  What is being rolled; the pool maths and
@@ -206,12 +299,16 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
 export async function rollDicePool({
   pool,
   modifier = 0,
+  masteryReroll = true,
   threshold,
   title,
   context,
   speaker,
 }) {
-  const roll = new Roll(`${effectivePool(pool, modifier)}d6`);
+  const size = effectivePool(pool, modifier);
+  const { mastery } = masterySplit(size);
+
+  const roll = new Roll(buildPoolFormula(size, masteryReroll));
   await roll.evaluate();
 
   const tally = analyzeDicePool(roll, threshold);
@@ -223,7 +320,7 @@ export async function rollDicePool({
   // chat mode, which is what the roll-mode selector in the chat bar sets.
   await roll.toMessage({
     speaker,
-    flavor: formatRollFlavor({ title, subtitle, tally }),
+    flavor: formatRollFlavor({ title, subtitle, tally, mastery }),
   });
 
   return { roll, tally };

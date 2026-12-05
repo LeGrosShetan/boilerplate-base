@@ -10,7 +10,11 @@
       "Stress": "Stress",
       "StressFormula": "(Cerveau + Tripes) × 2",
       "Experience": "XP",
-      "Danger": "Danger"
+      "ExperienceHint": "Progression à long terme, dépensée pour faire évoluer le survivant",
+      "Adrenaline": "Adrénaline",
+      "AdrenalineHint": "Monte en cours de partie ; détermine le niveau de danger",
+      "Danger": "Danger",
+      "DangerHint": "Dérivé de l'adrénaline : 0-6 bleu, 7-18 jaune, 19-42 orange, 43+ rouge"
     },
     "DangerLevel": {
       "Blue": "Bleu",
@@ -21,6 +25,16 @@
     "Label": {
       "Aptitudes": "Aptitudes",
       "AttackAction": "Action d'attaque"
+    },
+    "Favoured": {
+      "Label": "Favorisée",
+      "Bonus": "Favorisée +1 dé",
+      "Hint": "Clic droit pour favoriser / défavoriser"
+    },
+    "Mastery": {
+      "Note": "{count} dés de maîtrise",
+      "Rerolled": "{count} relancé(s)",
+      "Reroll": "Relancer les 1 de maîtrise"
     },
     "Dialog": {
       "BasePool": "Pool de base",

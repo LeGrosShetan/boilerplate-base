@@ -46,6 +46,29 @@
     }
   }
 
+  // --------------------------------------------------
+  // Favoured stats and actions. The star carries the meaning on its own, so
+  // the colour is reinforcement rather than the only signal.
+  // --------------------------------------------------
+
+  .favoured {
+    border-color: $c-favoured;
+    background: $c-favoured-bg;
+
+    label,
+    .action-name,
+    .action-pool {
+      color: $c-favoured;
+    }
+  }
+
+  .action-grid-stat.favoured label::after,
+  .action-cell.favoured .action-name::after {
+    content: ' ★';
+    font-size: 9px;
+    vertical-align: super;
+  }
+
   .action-grid-corner {
     display: flex;
     align-items: center;

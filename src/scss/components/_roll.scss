@@ -61,4 +61,14 @@ $c-roll-failure: #b82020;
       color: $c-tan;
     }
   }
+
+  // Mastery dice: the dice past the sixth, which reroll their 1s once
+  .roll-mastery {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: $c-favoured;
+  }
 }

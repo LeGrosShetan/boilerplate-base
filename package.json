@@ -5,6 +5,7 @@
   "scripts": {
     "build": "sass src/scss/zombicide.scss css/zombicide.css --style=expanded --no-source-map",
     "watch": "sass src/scss/zombicide.scss css/zombicide.css --style=expanded --source-map --watch",
+    "check": "node tools/check.mjs",
     "generate": "node src/generate-boilerplate-system.mjs"
   },
   "browserslist": [

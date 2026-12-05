@@ -12,12 +12,28 @@ const DANGER_THRESHOLDS = [
   { level: 'blue', min: 0 },
 ];
 
+/**
+ * The danger level a survivor's adrenaline puts them in.
+ * @param {number} adrenaline
+ * @returns {string} One of the danger level keys.
+ */
+export function dangerLevelFor(adrenaline) {
+  return DANGER_THRESHOLDS.find((b) => adrenaline >= b.min)?.level ?? 'blue';
+}
+
+/** Dice a favoured action adds to its pool. */
+const FAVOURED_BONUS = 1;
+
 export default class SurvivorData extends ZombicideActorBase {
   static defineSchema() {
     const fields = foundry.data.fields;
     const int = { required: true, nullable: false, integer: true };
     const schema = super.defineSchema();
 
+    // Adrenaline rises during play and dictates the danger level
+    schema.adrenaline = new fields.NumberField({ ...int, initial: 0, min: 0 });
+
+    // Experience is the long-term progression counter, spent between games
     schema.experience = new fields.NumberField({ ...int, initial: 0, min: 0 });
 
     // max is always recomputed in prepareDerivedData; it is kept in the schema
@@ -27,29 +43,34 @@ export default class SurvivorData extends ZombicideActorBase {
       max: new fields.NumberField({ ...int, initial: 0 }),
     });
 
-    // The two halves of every action pool. Actions themselves hold no points:
-    // they are derived from one attribute plus one aptitude.
-    schema.attributes = new fields.SchemaField({
-      muscles: new fields.SchemaField({
-        value: new fields.NumberField({ ...int, initial: 3, min: 1 }),
-      }),
-      cerveau: new fields.SchemaField({
-        value: new fields.NumberField({ ...int, initial: 3, min: 1 }),
-      }),
-      tripes: new fields.SchemaField({
-        value: new fields.NumberField({ ...int, initial: 3, min: 1 }),
-      }),
-    });
+    // A rated stat, which may also be flagged as favoured. Favouring an
+    // attribute or aptitude is what entitles a survivor to favour the actions
+    // that derive from it; it grants no bonus of its own.
+    const stat = (initial, min) =>
+      new fields.SchemaField({
+        value: new fields.NumberField({ ...int, initial, min }),
+        favoured: new fields.BooleanField({ required: true, initial: false }),
+      });
+
+    // The two halves of every action pool. Both are generated from the config
+    // so the schema cannot drift from the action matrix.
+    schema.attributes = new fields.SchemaField(
+      Object.fromEntries(
+        Object.keys(ZOMBICIDE.attributes).map((key) => [key, stat(3, 1)])
+      )
+    );
 
     schema.aptitudes = new fields.SchemaField(
       Object.fromEntries(
-        Object.keys(ZOMBICIDE.aptitudes).map((key) => [
-          key,
-          new fields.SchemaField({
-            value: new fields.NumberField({ ...int, initial: 1, min: 0 }),
-          }),
-        ])
+        Object.keys(ZOMBICIDE.aptitudes).map((key) => [key, stat(1, 0)])
       )
+    );
+
+    // Actions hold no points, so their favoured flag is the only thing worth
+    // storing about them: the keys of the actions the survivor has favoured.
+    schema.favouredActions = new fields.SetField(
+      new fields.StringField({ blank: false }),
+      { initial: [] }
     );
 
     return schema;
@@ -61,9 +82,8 @@ export default class SurvivorData extends ZombicideActorBase {
     this.health.max = muscles.value + tripes.value;
     this.stress.max = (cerveau.value + tripes.value) * 2;
 
-    // Derive the current danger level from experience
-    const bracket = DANGER_THRESHOLDS.find((b) => this.experience >= b.min);
-    this.dangerLevel = bracket?.level ?? 'blue';
+    // Derive the current danger level from adrenaline
+    this.dangerLevel = dangerLevelFor(this.adrenaline);
     this.dangerLevelLabel = game.i18n.localize(
       `ZOMBICIDE.DangerLevel.${this.dangerLevel.capitalize()}`
     );
@@ -92,6 +112,8 @@ export default class SurvivorData extends ZombicideActorBase {
     for (const [key, def] of Object.entries(ZOMBICIDE.actions)) {
       const attribute = this.attributes[def.attribute];
       const aptitude = this.aptitudes[def.aptitude];
+      const favoured = this.favouredActions.has(key);
+      const basePool = attribute.value + aptitude.value;
 
       actions[key] = {
         key,
@@ -100,7 +122,12 @@ export default class SurvivorData extends ZombicideActorBase {
         label: game.i18n.localize(def.labelKey),
         attributeLabel: attribute.label,
         aptitudeLabel: aptitude.label,
-        pool: attribute.value + aptitude.value,
+        favoured,
+        // Carried on the action so roll cards can show the bonus without
+        // reaching back into the data model for the constant.
+        favouredBonus: favoured ? FAVOURED_BONUS : 0,
+        basePool,
+        pool: basePool + (favoured ? FAVOURED_BONUS : 0),
       };
     }
 

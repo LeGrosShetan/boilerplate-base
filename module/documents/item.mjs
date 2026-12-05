@@ -1,6 +1,7 @@
 import {
   rollDicePool,
   promptPoolModifier,
+  describeActionPool,
   formatSigned,
 } from '../helpers/dice.mjs';
 
@@ -59,7 +60,7 @@ export class ZombicideItem extends Item {
     const threshold = this.system.accuracy ?? 4;
     const title = `${game.i18n.localize('ZOMBICIDE.Roll.Attack')} — ${this.name}`;
 
-    const parts = [`${action.label} (${action.attributeLabel} + ${action.aptitudeLabel})`];
+    const parts = [describeActionPool(action, { withName: true })];
     if (diceBonus) {
       parts.push(
         `${game.i18n.localize('ZOMBICIDE.Weapon.DiceBonus')} ${formatSigned(diceBonus)}`
@@ -67,13 +68,14 @@ export class ZombicideItem extends Item {
     }
     const context = parts.join(' · ');
 
-    let modifier = 0;
+    let choices = { modifier: 0, masteryReroll: true };
     if (!skipDialog) {
-      modifier = await promptPoolModifier({ title, context, pool, threshold });
-      if (modifier === null) return;
+      const chosen = await promptPoolModifier({ title, context, pool, threshold });
+      if (!chosen) return;
+      choices = chosen;
     }
 
-    return rollDicePool({ pool, modifier, threshold, title, context, speaker });
+    return rollDicePool({ pool, ...choices, threshold, title, context, speaker });
   }
 
   /**

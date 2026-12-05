@@ -10,7 +10,11 @@
       "Stress": "Stress",
       "StressFormula": "(Brain + Guts) × 2",
       "Experience": "XP",
-      "Danger": "Danger"
+      "ExperienceHint": "Long-term progression, spent to improve the survivor",
+      "Adrenaline": "Adrenaline",
+      "AdrenalineHint": "Rises during play; sets the danger level",
+      "Danger": "Danger",
+      "DangerHint": "Derived from adrenaline: 0-6 blue, 7-18 yellow, 19-42 orange, 43+ red"
     },
     "DangerLevel": {
       "Blue": "Blue",
@@ -21,6 +25,16 @@
     "Label": {
       "Aptitudes": "Aptitudes",
       "AttackAction": "Attack Action"
+    },
+    "Favoured": {
+      "Label": "Favoured",
+      "Bonus": "Favoured +1 die",
+      "Hint": "Right-click to toggle favoured"
+    },
+    "Mastery": {
+      "Note": "{count} mastery dice",
+      "Rerolled": "{count} rerolled",
+      "Reroll": "Reroll mastery 1s"
     },
     "Dialog": {
       "BasePool": "Base pool",

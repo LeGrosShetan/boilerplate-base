@@ -7,7 +7,7 @@
       <h1 class="charname">
         <input name="name" type="text" value="{{actor.name}}" placeholder="Name"/>
       </h1>
-      <div class="resources grid grid-4col">
+      <div class="resources grid grid-5col">
 
         {{!-- Max is derived from Muscles + Tripes — read-only --}}
         <div class="resource flex-group-center">
@@ -29,16 +29,33 @@
           </div>
         </div>
 
+        {{!-- Long-term progression, spent between games --}}
         <div class="resource flex-group-center">
-          <label class="resource-label">{{localize "ZOMBICIDE.Resource.Experience"}}</label>
+          <label class="resource-label" title="{{localize 'ZOMBICIDE.Resource.ExperienceHint'}}">
+            {{localize "ZOMBICIDE.Resource.Experience"}}
+          </label>
           <div class="resource-content flexrow flex-center flex-between">
-            <input type="text" name="system.experience" value="{{system.experience}}" data-dtype="Number"/>
+            <input type="text" name="system.experience" value="{{system.experience}}" data-dtype="Number"
+              title="{{localize 'ZOMBICIDE.Resource.ExperienceHint'}}"/>
           </div>
         </div>
 
-        {{!-- Danger level is derived from XP — read-only --}}
+        {{!-- Rises during play; this is what sets the danger level --}}
+        <div class="resource flex-group-center">
+          <label class="resource-label" title="{{localize 'ZOMBICIDE.Resource.AdrenalineHint'}}">
+            {{localize "ZOMBICIDE.Resource.Adrenaline"}}
+          </label>
+          <div class="resource-content flexrow flex-center flex-between">
+            <input type="text" name="system.adrenaline" value="{{system.adrenaline}}" data-dtype="Number"
+              title="{{localize 'ZOMBICIDE.Resource.AdrenalineHint'}}"/>
+          </div>
+        </div>
+
+        {{!-- Danger level is derived from adrenaline — read-only --}}
         <div class="resource flex-group-center danger-level danger-{{dangerLevel}}">
-          <label class="resource-label">{{localize "ZOMBICIDE.Resource.Danger"}}</label>
+          <label class="resource-label" title="{{localize 'ZOMBICIDE.Resource.DangerHint'}}">
+            {{localize "ZOMBICIDE.Resource.Danger"}}
+          </label>
           <div class="resource-content flexrow flex-center">
             <span class="danger-badge">{{dangerLevelLabel}}</span>
           </div>
@@ -67,10 +84,13 @@
             action: its pool is the sum of the two stats it sits between. --}}
       <div class="action-grid">
 
+        {{!-- Right-clicking a stat or an action toggles its favoured status --}}
         <div class="action-grid-row action-grid-head">
           <div class="action-grid-corner">{{localize "ZOMBICIDE.Label.Aptitudes"}}</div>
           {{#each attributeColumns as |col|}}
-          <div class="action-grid-stat">
+          <div class="action-grid-stat {{#if col.favoured}}favoured{{/if}}"
+            data-favour-group="{{col.group}}" data-favour-key="{{col.key}}"
+            title="{{localize 'ZOMBICIDE.Favoured.Hint'}}">
             <label for="attr-{{col.key}}">{{col.label}}</label>
             <input id="attr-{{col.key}}" type="text" name="system.attributes.{{col.key}}.value"
               value="{{col.value}}" data-dtype="Number"/>
@@ -80,14 +100,17 @@
 
         {{#each actionMatrix as |row|}}
         <div class="action-grid-row">
-          <div class="action-grid-stat action-grid-aptitude">
+          <div class="action-grid-stat action-grid-aptitude {{#if row.favoured}}favoured{{/if}}"
+            data-favour-group="{{row.group}}" data-favour-key="{{row.key}}"
+            title="{{localize 'ZOMBICIDE.Favoured.Hint'}}">
             <label for="apt-{{row.key}}">{{row.label}}</label>
             <input id="apt-{{row.key}}" type="text" name="system.aptitudes.{{row.key}}.value"
               value="{{row.value}}" data-dtype="Number"/>
           </div>
           {{#each row.cells as |action|}}
-          <a class="action-cell rollable" data-action="{{action.key}}"
-            title="{{action.attributeLabel}} + {{action.aptitudeLabel}}">
+          <a class="action-cell rollable {{#if action.favoured}}favoured{{/if}}"
+            data-action="{{action.key}}"
+            title="{{action.attributeLabel}} + {{action.aptitudeLabel}}{{#if action.favoured}} · {{localize 'ZOMBICIDE.Favoured.Bonus'}}{{/if}}">
             <span class="action-pool">{{action.pool}}</span>
             <span class="action-name">{{action.label}}</span>
           </a>

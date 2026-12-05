@@ -27,5 +27,15 @@
     </div>
   </div>
 
+  {{!-- Shown only once the pool passes six dice; the render hook keeps the
+        count in step with the modifier. --}}
+  <div class="mastery-block" hidden>
+    <span class="mastery-count"></span>
+    <label class="mastery-toggle">
+      <input type="checkbox" name="masteryReroll" checked/>
+      {{localize "ZOMBICIDE.Mastery.Reroll"}}
+    </label>
+  </div>
+
   <p class="roll-hint">{{localize "ZOMBICIDE.Dialog.SuccessOn"}} ≥{{threshold}}</p>
 </div>

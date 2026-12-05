@@ -5,6 +5,7 @@ import {
 import {
   rollDicePool,
   promptPoolModifier,
+  describeActionPool,
   ACTION_THRESHOLD,
 } from '../helpers/dice.mjs';
 
@@ -84,15 +85,19 @@ export class ZombicideActorSheet extends foundry.appv1.sheets.ActorSheet {
 
     context.attributeColumns = attributeKeys.map((key) => ({
       key,
+      group: 'attributes',
       label: system.attributes[key].label,
       value: system.attributes[key].value,
+      favoured: system.attributes[key].favoured,
     }));
 
     context.actionMatrix = Object.entries(CONFIG.ZOMBICIDE.actionMatrix).map(
       ([aptitudeKey, row]) => ({
         key: aptitudeKey,
+        group: 'aptitudes',
         label: system.aptitudes[aptitudeKey].label,
         value: system.aptitudes[aptitudeKey].value,
+        favoured: system.aptitudes[aptitudeKey].favoured,
         cells: attributeKeys.map((attributeKey) => system.actions[row[attributeKey]]),
       })
     );
@@ -151,6 +156,10 @@ export class ZombicideActorSheet extends foundry.appv1.sheets.ActorSheet {
 
     html.on('click', '.rollable', this._onRoll.bind(this));
 
+    // Right-click toggles favoured status, on stats and on actions alike
+    html.on('contextmenu', '[data-favour-group]', this._onToggleFavouredStat.bind(this));
+    html.on('contextmenu', '.action-cell', this._onToggleFavouredAction.bind(this));
+
     if (this.actor.isOwner) {
       let handler = (ev) => this._onDragStart(ev);
       html.find('li.item').each((i, li) => {
@@ -159,6 +168,41 @@ export class ZombicideActorSheet extends foundry.appv1.sheets.ActorSheet {
         li.addEventListener('dragstart', handler, false);
       });
     }
+  }
+
+  /**
+   * Toggle the favoured flag on an attribute or an aptitude.
+   * Favouring a stat is what entitles the survivor to favour the actions that
+   * derive from it; the rules leave enforcing that to the table, so nothing
+   * here prevents favouring an action whose stats are not favoured.
+   * @param {Event} event
+   */
+  async _onToggleFavouredStat(event) {
+    event.preventDefault();
+    const { favourGroup: group, favourKey: key } = event.currentTarget.dataset;
+    const current = this.actor.system[group]?.[key]?.favoured;
+    if (current === undefined) return;
+
+    return this.actor.update({
+      [`system.${group}.${key}.favoured`]: !current,
+    });
+  }
+
+  /**
+   * Toggle the favoured flag on one of the 18 actions.
+   * Actions store no points, so the flag lives in a set of action keys.
+   * @param {Event} event
+   */
+  async _onToggleFavouredAction(event) {
+    event.preventDefault();
+    const key = event.currentTarget.dataset.action;
+    if (!key) return;
+
+    const favoured = new Set(this.actor.system.favouredActions);
+    if (favoured.has(key)) favoured.delete(key);
+    else favoured.add(key);
+
+    return this.actor.update({ 'system.favouredActions': [...favoured] });
   }
 
   async _onItemCreate(event) {
@@ -200,22 +244,23 @@ export class ZombicideActorSheet extends foundry.appv1.sheets.ActorSheet {
       if (!action) return;
 
       const title = `${game.i18n.localize('ZOMBICIDE.Roll.ActionCheck')} — ${action.label}`;
-      const context = `${action.attributeLabel} + ${action.aptitudeLabel}`;
+      const context = describeActionPool(action);
 
-      let modifier = 0;
+      let choices = { modifier: 0, masteryReroll: true };
       if (!skipDialog) {
-        modifier = await promptPoolModifier({
+        const chosen = await promptPoolModifier({
           title,
           context,
           pool: action.pool,
           threshold: ACTION_THRESHOLD,
         });
-        if (modifier === null) return;
+        if (!chosen) return;
+        choices = chosen;
       }
 
       return rollDicePool({
         pool: action.pool,
-        modifier,
+        ...choices,
         threshold: ACTION_THRESHOLD,
         title,
         context,
