@@ -3,12 +3,24 @@
 
   <p class="forced-faces" title="{{localize 'ZOMBICIDE.Forced.Faces'}}">{{faces}}</p>
 
-  <div class="forced-fields">
-    <div class="field">
-      <label>{{localize "ZOMBICIDE.Roll.Recoverable"}}</label>
-      <span class="forced-value">{{tally.recoverable}}</span>
+  {{!-- The same three cells the chat card will show, so the trade is visible
+        as it is made. The render hook keeps them in step with the stepper. --}}
+  <div class="roll-tally">
+    <div class="tally success">
+      <span class="tally-count">{{tally.successes}}</span>
+      <span class="tally-label">{{localize "ZOMBICIDE.Roll.Successes"}}</span>
     </div>
+    <div class="tally recoverable">
+      <span class="tally-count">{{tally.recoverable}}</span>
+      <span class="tally-label">{{localize "ZOMBICIDE.Roll.Recoverable"}}</span>
+    </div>
+    <div class="tally failure">
+      <span class="tally-count">{{tally.failures}}</span>
+      <span class="tally-label">{{localize "ZOMBICIDE.Roll.Failures"}}</span>
+    </div>
+  </div>
 
+  <div class="forced-fields">
     <div class="field">
       <label for="forced-count">{{localize "ZOMBICIDE.Forced.Count"}}</label>
       <div class="stepper">

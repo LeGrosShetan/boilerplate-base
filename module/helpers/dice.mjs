@@ -356,12 +356,18 @@ export async function promptForcedSuccesses({ title, tally, stress }) {
       const input = root.querySelector('[name="forced"]');
       const cost = root.querySelector('.forced-cost');
       const left = root.querySelector('.forced-remaining');
+      const successCell = root.querySelector('.tally.success .tally-count');
+      const recoverableCell = root.querySelector('.tally.recoverable .tally-count');
 
       const refresh = () => {
         const count = readCount(root);
         input.value = count; // clamp is visible, not just enforced on submit
         cost.textContent = count;
         left.textContent = stress - count;
+
+        // Dice move from one cell to the other; failures are untouchable
+        successCell.textContent = tally.successes + count;
+        recoverableCell.textContent = tally.recoverable - count;
       };
 
       for (const stepper of root.querySelectorAll('[data-step]')) {
@@ -396,8 +402,8 @@ export function buildSubtitle({ context, pool, modifier, threshold }) {
 
 /**
  * Roll a d6 pool and classify it, without posting anything.
- * Split out from rollDicePool so a caller can inspect — and amend — the tally
- * before it reaches chat, which is what forcing successes needs.
+ * Rolling and posting are separate so a caller can inspect — and amend — the
+ * tally before it reaches chat, which is what forcing successes needs.
  * @param {object} options
  * @param {number} options.pool
  * @param {number} [options.modifier]
@@ -447,43 +453,3 @@ export async function postPoolResult({
   });
 }
 
-/**
- * Roll a d6 pool, classify it, and post the result to chat.
- * @param {object} options
- * @param {number} options.pool       Base number of d6, before the modifier.
- * @param {number} [options.modifier] Dice added (+) or removed (−) by the player.
- * @param {boolean} [options.masteryReroll] Whether mastery dice reroll their 1s.
- * @param {number} options.threshold  Minimum value counting as a success.
- * @param {string} options.title      Main flavor line.
- * @param {string} [options.context]  What is being rolled; the pool maths and
- *                                    threshold are appended to it.
- * @param {object} options.speaker    ChatMessage speaker data.
- * @returns {Promise<{roll: Roll, tally: object}>}
- */
-export async function rollDicePool({
-  pool,
-  modifier = 0,
-  masteryReroll = true,
-  threshold,
-  title,
-  context,
-  speaker,
-}) {
-  const { roll, tally, mastery } = await rollPool({
-    pool,
-    modifier,
-    masteryReroll,
-    threshold,
-  });
-
-  await postPoolResult({
-    roll,
-    tally,
-    mastery,
-    title,
-    subtitle: buildSubtitle({ context, pool, modifier, threshold }),
-    speaker,
-  });
-
-  return { roll, tally };
-}

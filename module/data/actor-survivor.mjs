@@ -82,6 +82,13 @@ export default class SurvivorData extends ZombicideActorBase {
     this.health.max = muscles.value + tripes.value;
     this.stress.max = (cerveau.value + tripes.value) * 2;
 
+    // Both are spent downward, so a stored value above a shrunken capacity is
+    // incoherent. Clamping here rather than in the database keeps it
+    // non-destructive: raise the attribute again and the value comes back.
+    for (const pool of [this.health, this.stress]) {
+      pool.value = Math.clamp(pool.value, 0, pool.max);
+    }
+
     // Derive the current danger level from adrenaline
     this.dangerLevel = dangerLevelFor(this.adrenaline);
     this.dangerLevelLabel = game.i18n.localize(

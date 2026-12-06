@@ -1,5 +1,7 @@
 import {
-  rollDicePool,
+  rollPool,
+  postPoolResult,
+  buildSubtitle,
   promptPoolModifier,
   describeActionPool,
   formatSigned,
@@ -75,7 +77,31 @@ export class ZombicideItem extends Item {
       choices = chosen;
     }
 
-    return rollDicePool({ pool, ...choices, threshold, title, context, speaker });
+    // Rolled, then offered for conversion, then posted: the player has to see
+    // the dice before deciding whether to spend stress on them.
+    const { roll, tally, mastery } = await rollPool({
+      pool,
+      ...choices,
+      threshold,
+    });
+
+    const final = skipDialog
+      ? tally
+      : await this.actor.forceSuccesses(tally, title);
+
+    return postPoolResult({
+      roll,
+      tally: final,
+      mastery,
+      title,
+      subtitle: buildSubtitle({
+        context,
+        pool,
+        modifier: choices.modifier,
+        threshold,
+      }),
+      speaker,
+    });
   }
 
   /**
