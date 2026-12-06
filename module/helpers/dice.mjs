@@ -135,6 +135,12 @@ export function formatRollFlavor({ title, subtitle, tally, mastery = 0 }) {
       }</div>`
     : '';
 
+  const forcedNote = tally.forced
+    ? `<div class="roll-forced">${game.i18n.format('ZOMBICIDE.Forced.Note', {
+        count: tally.forced,
+      })}</div>`
+    : '';
+
   return `
     <div class="zombicide-roll">
       <div class="roll-title">${title}</div>
@@ -144,6 +150,7 @@ export function formatRollFlavor({ title, subtitle, tally, mastery = 0 }) {
         ${cell('recoverable', 'ZOMBICIDE.Roll.Recoverable', tally.recoverable)}
         ${cell('failure', 'ZOMBICIDE.Roll.Failures', tally.failures)}
       </div>
+      ${forcedNote}
       ${masteryNote}
     </div>`;
 }
@@ -284,6 +291,163 @@ export async function promptPoolModifier({ title, context, pool, threshold }) {
 }
 
 /**
+ * Turn recoverable results into successes, one stress per die.
+ * Pure: returns an amended copy, so the original tally stays intact.
+ * The count is clamped to what is actually available on both sides — there can
+ * be no more forced successes than recoverable dice, nor than stress to spend.
+ * @param {object} tally      Result of analyzeDicePool.
+ * @param {number} count      Dice the player wants to force.
+ * @param {number} [available] Stress the character can spend.
+ * @returns {object} An amended tally carrying a `forced` count.
+ */
+export function applyForcedSuccesses(tally, count, available = Infinity) {
+  const forced = Math.max(0, Math.min(count, tally.recoverable, available));
+
+  return {
+    ...tally,
+    successes: tally.successes + forced,
+    recoverable: tally.recoverable - forced,
+    forced,
+  };
+}
+
+/**
+ * Ask how many recoverable dice to force into successes.
+ * @param {object} options
+ * @param {string} options.title      Dialog title.
+ * @param {object} options.tally      Result of analyzeDicePool.
+ * @param {number} options.stress     Stress the character has left to spend.
+ * @returns {Promise<number>} Dice to force; 0 if declined or dismissed.
+ */
+export async function promptForcedSuccesses({ title, tally, stress }) {
+  const max = Math.min(tally.recoverable, stress);
+  if (max <= 0) return 0;
+
+  const content = await foundry.applications.handlebars.renderTemplate(
+    'systems/zombicide-chronicles/templates/dialog/force-successes.hbs',
+    { tally, stress, max, faces: tally.faces.join(' · ') }
+  );
+
+  const readCount = (root) => {
+    const raw = Number.parseInt(root.querySelector('[name="forced"]')?.value, 10) || 0;
+    return Math.max(0, Math.min(raw, max));
+  };
+
+  const result = await foundry.applications.api.DialogV2.wait({
+    window: { title },
+    classes: ['zombicide', 'force-successes-dialog'],
+    content,
+    buttons: [
+      {
+        action: 'force',
+        label: 'ZOMBICIDE.Forced.Confirm',
+        icon: 'fa-solid fa-bolt',
+        default: true,
+        callback: (_event, button) => readCount(button.form),
+      },
+      {
+        action: 'none',
+        label: 'ZOMBICIDE.Forced.Decline',
+        icon: 'fa-solid fa-xmark',
+      },
+    ],
+    render: (_event, dialog) => {
+      const root = dialog.element;
+      const input = root.querySelector('[name="forced"]');
+      const cost = root.querySelector('.forced-cost');
+      const left = root.querySelector('.forced-remaining');
+
+      const refresh = () => {
+        const count = readCount(root);
+        input.value = count; // clamp is visible, not just enforced on submit
+        cost.textContent = count;
+        left.textContent = stress - count;
+      };
+
+      for (const stepper of root.querySelectorAll('[data-step]')) {
+        stepper.addEventListener('click', () => {
+          input.value = readCount(root) + Number(stepper.dataset.step);
+          refresh();
+        });
+      }
+
+      input.addEventListener('input', refresh);
+      refresh();
+    },
+  });
+
+  return typeof result === 'number' ? result : 0;
+}
+
+/**
+ * "Muscles + Combat · 5 + 1 = 6d6 · ≥6" — the roll card's secondary line.
+ * @param {object} options
+ * @param {string} [options.context]
+ * @param {number} options.pool
+ * @param {number} options.modifier
+ * @param {number} options.threshold
+ * @returns {string}
+ */
+export function buildSubtitle({ context, pool, modifier, threshold }) {
+  return [context, formatPool(pool, modifier), `≥${threshold}`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Roll a d6 pool and classify it, without posting anything.
+ * Split out from rollDicePool so a caller can inspect — and amend — the tally
+ * before it reaches chat, which is what forcing successes needs.
+ * @param {object} options
+ * @param {number} options.pool
+ * @param {number} [options.modifier]
+ * @param {boolean} [options.masteryReroll]
+ * @param {number} options.threshold
+ * @returns {Promise<{roll: Roll, tally: object, mastery: number, size: number}>}
+ */
+export async function rollPool({
+  pool,
+  modifier = 0,
+  masteryReroll = true,
+  threshold,
+}) {
+  const size = effectivePool(pool, modifier);
+  const { mastery } = masterySplit(size);
+
+  const roll = new Roll(buildPoolFormula(size, masteryReroll));
+  await roll.evaluate();
+
+  return { roll, tally: analyzeDicePool(roll, threshold), mastery, size };
+}
+
+/**
+ * Post an evaluated pool roll to chat.
+ * @param {object} options
+ * @param {Roll} options.roll
+ * @param {object} options.tally
+ * @param {string} options.title
+ * @param {string} [options.subtitle]
+ * @param {number} [options.mastery]
+ * @param {object} options.speaker
+ * @returns {Promise<ChatMessage>}
+ */
+export async function postPoolResult({
+  roll,
+  tally,
+  title,
+  subtitle,
+  mastery = 0,
+  speaker,
+}) {
+  // No message mode is passed: toMessage falls back to the user's current
+  // chat mode, which is what the roll-mode selector in the chat bar sets.
+  return roll.toMessage({
+    speaker,
+    flavor: formatRollFlavor({ title, subtitle, tally, mastery }),
+  });
+}
+
+/**
  * Roll a d6 pool, classify it, and post the result to chat.
  * @param {object} options
  * @param {number} options.pool       Base number of d6, before the modifier.
@@ -305,22 +469,20 @@ export async function rollDicePool({
   context,
   speaker,
 }) {
-  const size = effectivePool(pool, modifier);
-  const { mastery } = masterySplit(size);
+  const { roll, tally, mastery } = await rollPool({
+    pool,
+    modifier,
+    masteryReroll,
+    threshold,
+  });
 
-  const roll = new Roll(buildPoolFormula(size, masteryReroll));
-  await roll.evaluate();
-
-  const tally = analyzeDicePool(roll, threshold);
-  const subtitle = [context, formatPool(pool, modifier), `≥${threshold}`]
-    .filter(Boolean)
-    .join(' · ');
-
-  // No message mode is passed: toMessage falls back to the user's current
-  // chat mode, which is what the roll-mode selector in the chat bar sets.
-  await roll.toMessage({
+  await postPoolResult({
+    roll,
+    tally,
+    mastery,
+    title,
+    subtitle: buildSubtitle({ context, pool, modifier, threshold }),
     speaker,
-    flavor: formatRollFlavor({ title, subtitle, tally, mastery }),
   });
 
   return { roll, tally };

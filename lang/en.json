@@ -31,6 +31,16 @@
       "Bonus": "Favoured +1 die",
       "Hint": "Right-click to toggle favoured"
     },
+    "Forced": {
+      "Count": "Force",
+      "Cost": "Stress spent:",
+      "StressLeft": "Stress left",
+      "Max": "max",
+      "Faces": "The dice you rolled",
+      "Note": "{count} success(es) forced, {count} stress spent",
+      "Confirm": "Force",
+      "Decline": "Leave as rolled"
+    },
     "Mastery": {
       "Note": "{count} mastery dice",
       "Rerolled": "{count} rerolled",

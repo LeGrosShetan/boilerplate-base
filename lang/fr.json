@@ -31,6 +31,16 @@
       "Bonus": "Favorisée +1 dé",
       "Hint": "Clic droit pour favoriser / défavoriser"
     },
+    "Forced": {
+      "Count": "Forcer",
+      "Cost": "Stress dépensé :",
+      "StressLeft": "Stress restant",
+      "Max": "max",
+      "Faces": "Les dés obtenus",
+      "Note": "{count} succès forcé(s), {count} stress dépensé",
+      "Confirm": "Forcer",
+      "Decline": "Laisser tel quel"
+    },
     "Mastery": {
       "Note": "{count} dés de maîtrise",
       "Rerolled": "{count} relancé(s)",

@@ -1,0 +1,33 @@
+{{!-- DialogV2 wraps this in its own <form>; a nested one would be invalid --}}
+<div class="force-successes">
+
+  <p class="forced-faces" title="{{localize 'ZOMBICIDE.Forced.Faces'}}">{{faces}}</p>
+
+  <div class="forced-fields">
+    <div class="field">
+      <label>{{localize "ZOMBICIDE.Roll.Recoverable"}}</label>
+      <span class="forced-value">{{tally.recoverable}}</span>
+    </div>
+
+    <div class="field">
+      <label for="forced-count">{{localize "ZOMBICIDE.Forced.Count"}}</label>
+      <div class="stepper">
+        <button type="button" class="step" data-step="-1">−</button>
+        <input type="number" name="forced" id="forced-count" value="0" min="0" max="{{max}}" step="1"/>
+        <button type="button" class="step" data-step="1">+</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>{{localize "ZOMBICIDE.Forced.StressLeft"}}</label>
+      <span class="forced-value forced-remaining">{{stress}}</span>
+    </div>
+  </div>
+
+  <p class="forced-hint">
+    {{localize "ZOMBICIDE.Forced.Cost"}}
+    <strong class="forced-cost">0</strong>
+    · {{localize "ZOMBICIDE.Forced.Max"}} {{max}}
+  </p>
+
+</div>

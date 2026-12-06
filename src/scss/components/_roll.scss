@@ -71,4 +71,15 @@ $c-roll-failure: #b82020;
     text-transform: uppercase;
     color: $c-favoured;
   }
+
+  // Successes bought with stress
+  .roll-forced {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: $c-roll-recoverable;
+  }
 }

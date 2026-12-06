@@ -1,10 +1,68 @@
 // --------------------------------------------------
-// Pool modifier dialog shown before an action roll.
-// Dialogs render at the document root, so this stays unscoped
-// and hangs off the class passed in the Dialog options.
+// Roll dialogs: the pool modifier shown before an action roll, and the
+// forced-successes prompt shown after it.
+// Dialogs render at the document root, so these stay unscoped and hang off
+// the classes passed in the Dialog options.
 // --------------------------------------------------
 
-.roll-modifier-dialog {
+.force-successes-dialog {
+  .force-successes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  // The faces as rolled, so the choice is made on what is actually on the table
+  .forced-faces {
+    margin: 0;
+    padding: 4px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: $c-dark;
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 3px;
+  }
+
+  .forced-fields {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+
+      label {
+        font-size: 10px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: $c-tan;
+      }
+    }
+  }
+
+  .forced-value {
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1.2;
+  }
+
+  .forced-hint {
+    margin: 0;
+    text-align: center;
+    font-size: 11px;
+    color: $c-tan;
+  }
+}
+
+.roll-modifier-dialog,
+.force-successes-dialog {
   .roll-modifier {
     display: flex;
     flex-direction: column;

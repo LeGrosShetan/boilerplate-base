@@ -336,6 +336,51 @@ for (const [attr, apt, favoured, dice, mod, expected] of [
     : bad(`attr ${attr} apt ${apt} fav ${favoured} dice ${dice} mod ${mod} → ${got}, expected ${expected}`);
 }
 
+// Forcing successes: clamped by recoverable dice on one side, stress on the
+// other, so stress can never be driven below zero.
+const { applyForcedSuccesses } = await import(
+  pathToFileURL(path.join(root, 'module/helpers/dice.mjs')).href
+);
+const tallyOf = (successes, recoverable, failures) => ({
+  successes, recoverable, failures, threshold: 6, faces: [], rerolled: 0,
+});
+
+for (const [recoverable, stress, asked, forced] of [
+  [3, 5, 2, 2],   // plenty of both
+  [3, 5, 3, 3],   // every recoverable die forced
+  [3, 5, 9, 3],   // asking for more than there are recoverable dice
+  [3, 2, 3, 2],   // stress is the binding limit
+  [3, 0, 3, 0],   // no stress, no forcing
+  [0, 5, 2, 0],   // nothing recoverable to convert
+  [3, 5, -1, 0],  // negative input cannot hand stress back
+]) {
+  const before = tallyOf(1, recoverable, 2);
+  const after = applyForcedSuccesses(before, asked, stress);
+  const okCounts =
+    after.forced === forced &&
+    after.successes === 1 + forced &&
+    after.recoverable === recoverable - forced &&
+    before.recoverable === recoverable; // the input must not be mutated
+  okCounts
+    ? ok(`force: ${recoverable} recoverable, ${stress} stress, asked ${asked} → ${forced}`)
+    : bad(
+        `force: ${recoverable} recoverable, ${stress} stress, asked ${asked} → ` +
+          `forced ${after.forced} (expected ${forced}), ` +
+          `successes ${after.successes}, recoverable ${after.recoverable}`
+      );
+}
+
+// Conservation: forcing moves dice between buckets, it never creates them
+for (const stress of [0, 1, 5]) {
+  for (const asked of [0, 1, 2, 7]) {
+    const before = tallyOf(2, 4, 1);
+    const after = applyForcedSuccesses(before, asked, stress);
+    const total = after.successes + after.recoverable + after.failures;
+    if (total !== 7) bad(`force changed the die count: ${total} instead of 7`);
+  }
+}
+ok('forcing successes conserves the total number of dice');
+
 for (const [face, threshold, want] of [
   [6, 6, 'success'],
   [5, 6, 'recoverable'],

@@ -3,8 +3,12 @@ import {
   prepareActiveEffectCategories,
 } from '../helpers/effects.mjs';
 import {
-  rollDicePool,
+  rollPool,
+  postPoolResult,
+  buildSubtitle,
   promptPoolModifier,
+  promptForcedSuccesses,
+  applyForcedSuccesses,
   describeActionPool,
   ACTION_THRESHOLD,
 } from '../helpers/dice.mjs';
@@ -258,14 +262,58 @@ export class ZombicideActorSheet extends foundry.appv1.sheets.ActorSheet {
         choices = chosen;
       }
 
-      return rollDicePool({
+      // Rolled, then offered for conversion, then posted: the player has to
+      // see the dice before deciding whether to spend stress on them.
+      const { roll, tally, mastery } = await rollPool({
         pool: action.pool,
         ...choices,
         threshold: ACTION_THRESHOLD,
+      });
+
+      const final = skipDialog
+        ? tally
+        : await this._forceSuccesses(tally, title);
+
+      return postPoolResult({
+        roll,
+        tally: final,
+        mastery,
         title,
-        context,
+        subtitle: buildSubtitle({
+          context,
+          pool: action.pool,
+          modifier: choices.modifier,
+          threshold: ACTION_THRESHOLD,
+        }),
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       });
     }
+  }
+
+  /**
+   * Offer to turn recoverable dice into successes at one stress each, and
+   * spend the stress if the player takes it.
+   * @param {object} tally  Result of the roll.
+   * @param {string} title  Roll title, reused for the dialog.
+   * @returns {Promise<object>} The tally to post.
+   * @private
+   */
+  async _forceSuccesses(tally, title) {
+    const stress = this.actor.system.stress?.value ?? 0;
+
+    const count = await promptForcedSuccesses({ title, tally, stress });
+    if (count <= 0) return tally;
+
+    // Clamp against stress read a second time: the dialog was open for a
+    // while, and nothing stops stress changing in the meantime.
+    const current = this.actor.system.stress?.value ?? 0;
+    const final = applyForcedSuccesses(tally, count, current);
+    if (!final.forced) return tally;
+
+    await this.actor.update({
+      'system.stress.value': current - final.forced,
+    });
+
+    return final;
   }
 }
